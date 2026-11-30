@@ -30,7 +30,7 @@ const tick = async (p, t = 400) => p.waitForTimeout(t);
   await p.waitForSelector('.wheel'); await tick(p, 700); await p.locator('.wheel li.on').click(); await tick(p); await p.click('[data-next]'); await p.waitForSelector('.acct');
   console.log('no email field:', (await p.locator('#email').count()) === 0, '| name field present:', (await p.locator('#name').count()) === 1);
   await p.fill('#name', 'Daniel'); await p.check('[name=agree]'); console.log('first name only -> Continue disabled:', await p.locator('.acct [type=submit]').isDisabled());
-  await p.fill('#name', 'Daniel Farrow'); console.log('first + last -> enabled:', !(await p.locator('.acct [type=submit]').isDisabled()));
+  await p.fill('#name', 'Daniel Pharoah'); console.log('first + last -> enabled:', !(await p.locator('.acct [type=submit]').isDisabled()));
   await p.click('.acct [type=submit]'); await p.waitForSelector('[data-perm]', { timeout: 8000 });
   console.log('1. account created from the name: signups =', server.signups, '| email sent to server is made-up:', [...server.users.keys()][0]);
   const remembered = await p.evaluate(() => localStorage.getItem('proof:me') + ' | cookie ' + document.cookie.includes('proof_me='));
@@ -38,7 +38,7 @@ const tick = async (p, t = 400) => p.waitForTimeout(t);
   // 2. Safari forgot everything: a brand-new browser, same name typed in different case
   ({ ctx, p, errs } = await fresh());
   await p.waitForSelector('[data-have]'); await p.click('[data-have]'); await p.waitForSelector('#name');
-  await p.fill('#name', 'daniel  FARROW'); await p.check('[name=agree]'); await p.click('.email-form [type=submit]');
+  await p.fill('#name', 'daniel  PHAROAH'); await p.check('[name=agree]'); await p.click('.email-form [type=submit]');
   await p.waitForFunction(() => !document.querySelector('.welcome'), null, { timeout: 8000 }).catch(() => {});
   const id = await p.evaluate(async () => { const m = await import('/js/state.js'); await m.load(); return m.S.user?.id; });
   console.log('2. new browser, same name -> same account:', id === 'u1', '(id', id + ')', '| new signups =', server.signups - 1, '| errors', errs.length);

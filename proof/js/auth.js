@@ -183,7 +183,7 @@ export async function resendConfirmation(email) {
    three places on the device so you are not even asked again. Needs "Confirm email" switched OFF
    in Supabase (Authentication > Providers > Email), because these emails are made up. */
 
-// "Daniel  Farrow" and "daniel farrow" are the same person.
+// "Daniel  Pharoah" and "daniel pharoah" are the same person.
 export const nameKey = (name) => String(name || '').normalize('NFKD').replace(/[\u0300-\u036f]/g, '').toLowerCase().replace(/[^a-z0-9]+/g, '.').replace(/^\.+|\.+$/g, '');
 
 async function nameCreds(name) {
