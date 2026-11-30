@@ -219,7 +219,7 @@ function settings() {
   openSheet(`
     <h2 class="h2">Account</h2>
     <div class="set-row"><span class="avatar">${esc(S.profile.name[0].toUpperCase())}</span>
-      <span><b>${esc(S.profile.name)}</b><small>${esc(u?.email || `Signed in with ${u?.provider || 'Proof'}`)}</small></span></div>
+      <span><b>${esc(S.profile.name)}</b><small>${esc(u?.email || (u?.provider === 'name' ? 'Your name is your account' : `Signed in with ${u?.provider || 'Proof'}`))}</small></span></div>
     <button class="set-row set-plan" data-plan-row><span><b>${{ trial: 'Free trial', 'trial-free': 'Free trial', active: 'Proof Pro', cancelled: 'Pro (cancelled)', ended: 'Trial over' }[planState().kind]}</b><small>${planState().kind === 'active' ? 'Renews until you cancel' : planState().kind === 'ended' ? 'Pick a plan to keep posting' : `${daysLeft()} ${daysLeft() === 1 ? 'day' : 'days'} left`}</small></span><span class="btn-pill">Manage</span></button>
     <div class="set-row confirm-row" data-confirm hidden><span><b>Confirm your email</b></span><button class="btn-pill" data-resend-confirm>Resend</button></div>
     ${LIVE ? '' : '<p class="fine">Test version: your proof is saved in this browser only.</p>'}
@@ -232,7 +232,7 @@ function settings() {
       <button class="btn btn-secondary" data-tour>Show me around again</button>
       <button class="btn btn-secondary" data-sounds>${S.profile.sounds ? 'Sounds: on' : 'Sounds: off'}</button>
       <button class="btn btn-secondary" data-proff>${S.profile.hideProff ? 'Show Proff' : 'Hide Proff'}</button>
-      <button class="btn btn-secondary" data-out>${ic('logout', 20)}<span>Sign out</span></button>
+      <button class="btn btn-secondary" data-out>${ic('logout', 20)}<span>Switch account</span></button>
       <button class="btn btn-quiet danger" data-reset>${ic('trash', 18)}<span>Delete my account and data</span></button>
     </div>
     <p class="fine legal-links"><a href="terms.html" target="_blank" rel="noopener">Terms</a> · <a href="privacy.html" target="_blank" rel="noopener">Privacy</a> · <a href="refunds.html" target="_blank" rel="noopener">Refunds</a></p>`, {

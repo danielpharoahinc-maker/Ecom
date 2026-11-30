@@ -4,7 +4,7 @@ import { S, load, setUser, signOut } from './state.js';
 import { LIVE } from './config.js';
 import { rememberInvite, pendingInvite, clearInvite } from './invite.js';
 import { runUnlocks } from './wardrobe.js';
-import { currentLiveUser } from './auth.js';
+import { currentLiveUser, claimName, rememberedName, rememberName } from './auth.js';
 import { renderWelcome } from './welcome.js';
 import { renderOnboarding } from './onboarding.js';
 import { renderToday } from './today.js';
@@ -123,10 +123,14 @@ async function boot() {
   // Live mode: the real login is the source of truth. A leftover test-mode account
   // (a different id) can't use clubs, cloud backup or reminders, so it is replaced.
   if (LIVE) {
-    const live = await currentLiveUser().catch(() => null);
+    let live = await currentLiveUser().catch(() => null);
+    // Safari cleared the login? The name is still remembered (or typed once), so quietly step back in.
+    const who = rememberedName() || (S.user?.provider === 'name' ? S.user.name : '');
+    if (!live && who) live = (await claimName(who).catch(() => null))?.user || null;
+    if (live?.provider === 'name' && live.name) rememberName(live.name);
     if (live) {
       if (!S.user || S.user.id !== live.id) await setUser({ ...live, email: live.email || (S.user?.id === live.id ? S.user.email : '') });
-    } else if (S.user) { await signOut(); }
+    } else if (S.user && !who) { await signOut(); } // offline with a remembered name: keep going on this phone
   }
   // A new phone: bring your goals and proof back from your account.
   if (S.user && !S.profile?.onboarded) await restoreProfile().then((ok) => ok && load()).catch(() => {});

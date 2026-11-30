@@ -7,7 +7,7 @@ import { STEPS, groupedCatalog, MAX_GOALS, MIN_GOALS, needFor } from './data.js'
 import { S, saveProfile, setUser, load } from './state.js';
 import { mountAgePull } from './agepull.js';
 import { consentHTML, consentOK, saveConsent, createAccount } from './account.js';
-import { waitForLink } from './welcome.js';
+import { nameKey } from './auth.js';
 import { restoreProfile } from './sync.js';
 import { pushProfile, startCheckout, waitForAccess } from './billing.js';
 import { proffSVG } from './proff.js';
@@ -33,7 +33,7 @@ export const trialStepOn = () => PAYMENTS_LIVE && REQUIRE_CARD;
 
 export function renderOnboarding(root, onDone) {
   // Already signed in (came back through the email link)? The account steps are done.
-  steps = STEPS.filter((s) => (s.type !== 'trial' || trialStepOn()) && !((s.type === 'age' || s.type === 'account') && S.user));
+  steps = STEPS.filter((s) => (s.type !== 'trial' || trialStepOn()) && s.type !== 'name' && !((s.type === 'age' || s.type === 'account') && S.user));
   ans = { commitments: [], name: (S.user?.name || '').split(' ')[0] || '' };
   i = 0;
   const d = store.get(DRAFT);
@@ -116,37 +116,29 @@ function bindAge(root, next) {
 /* ---------- account: terms, email, then you're in ---------- */
 
 function bindAccount(root, next, onDone, redraw) {
-  const form = root.querySelector('.acct'), btn = form.querySelector('[type=submit]'), err = form.querySelector('.form-err'), email = root.querySelector('#email');
+  const form = root.querySelector('.acct'), btn = form.querySelector('[type=submit]'), err = form.querySelector('.form-err'), nameIn = root.querySelector('#name');
   const minor = (ans.age || 18) < 18;
-  const ok = (v) => /^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/.test(v);
-  const sync = () => { btn.disabled = !(consentOK(form) && ok(email.value.trim())); };
+  const ok = (v) => nameKey(v).length >= 2 && v.trim().split(/\s+/).length >= 2;
+  const sync = () => { btn.disabled = !(consentOK(form) && ok(nameIn.value)); };
   form.addEventListener('input', sync); form.addEventListener('change', sync);
   form.addEventListener('submit', async (e) => {
     e.preventDefault();
-    const addr = email.value.trim().toLowerCase();
-    if (!ok(addr)) { err.textContent = 'Enter a full email address, like you@gmail.com.'; err.hidden = false; return; }
+    const full = nameIn.value.trim().replace(/\s+/g, ' ');
+    if (!ok(full)) { err.textContent = 'Type your first and last name.'; err.hidden = false; return; }
     err.hidden = true; btn.disabled = true; btn.textContent = 'One moment…';
     try {
-      const res = await createAccount(addr);
-      if (res.existing) {
-        // That email already has an account: the link signs you in and brings your data back.
-        return waitForLink(root.querySelector('.ob-body'), addr, {
-          onUser: async (user) => {
-            await setUser(user);
-            if (await restoreProfile().catch(() => false)) { await load(); store.del(DRAFT); return onDone({ existing: true }); }
-            saveConsent({ age: ans.age, minor }); next();
-          },
-          onBack: redraw,
-        });
-      }
+      const res = await createAccount(full);
       saveConsent({ age: ans.age, minor });
       haptic(20);
       await setUser(res.user);
-      if (res.user && !res.user.local) toast(res.emailPending ? 'You’re in. We’ll send your confirmation email shortly.' : 'Link sent to your email. Tap it to save your account. Keep going.');
+      ans.name = full.split(' ')[0].slice(0, 24);
+      // That name already has an account: bring your goals and proof back.
+      if (!res.created && await restoreProfile().catch(() => false)) { await load(); store.del(DRAFT); return onDone({ existing: true }); }
       next();
-    } catch (e2) { err.textContent = e2.message || 'Couldn’t create your account. Try again.'; err.hidden = false; btn.disabled = false; btn.textContent = 'Create my account'; }
+    } catch (e2) { err.textContent = e2.message || 'Couldn’t start. Try again.'; err.hidden = false; btn.disabled = false; btn.textContent = 'Continue'; }
   });
   sync();
+  setTimeout(() => nameIn.focus(), 300);
 }
 
 /* ---------- choice (one or two answers) ---------- */
@@ -342,10 +334,10 @@ function body(step) {
   if (step.type === 'account') {
     return `<form class="acct" novalidate>
       ${consentHTML()}
-      <label class="sr" for="email">Email</label>
-      <input id="email" class="big-input" type="email" inputmode="email" autocomplete="email" autocapitalize="off" spellcheck="false" placeholder="you@example.com" required>
+      <label class="sr" for="name">Your first and last name</label>
+      <input id="name" class="big-input" maxlength="40" autocomplete="name" autocapitalize="words" spellcheck="false" placeholder="First and last name" value="${esc(ans.fullName || '')}" required>
       <p class="form-err" role="alert" hidden></p>
-      <div class="ob-foot"><button class="btn btn-primary" type="submit" disabled>Create my account</button></div>
+      <div class="ob-foot"><button class="btn btn-primary" type="submit" disabled>Continue</button></div>
     </form>`;
   }
 

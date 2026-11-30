@@ -83,7 +83,7 @@ export const STEPS = [
   { id: 'commitments', type: 'commit', title: 'Pick your goals', sub: 'Choose 1 to 6. You can change them any time.' },
   { id: 'name', type: 'name', title: 'What should your crew call you?', sub: 'This shows on your proof and in clubs.' },
   { id: 'age', type: 'age', title: 'How old are you?' },
-  { id: 'account', type: 'account', title: 'Save your account' },
+  { id: 'account', type: 'account', title: 'What’s your name?', sub: 'Your name is your account. Use it on any phone to get back in. Add your last name so it’s just you.' },
   { id: 'perm', type: 'perm', title: 'Proof needs your camera and mic', sub: 'A photo shows what you did. Your voice says it in 5 seconds.' },
   { id: 'trial', type: 'trial', title: 'Start your 30 days free', sub: 'Add a card now. You pay nothing until day 30.' },
 ];

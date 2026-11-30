@@ -1,6 +1,6 @@
 // Shared by sign-up and sign-in: the terms checkbox, saving that consent, and creating the account.
 import { LIVE } from './config.js';
-import { startAccount } from './auth.js';
+import { claimName } from './auth.js';
 import { uid } from './util.js';
 
 export const consentHTML = () => `
@@ -15,9 +15,8 @@ export function saveConsent({ age = null, minor = false } = {}) {
   try { localStorage.setItem('proof:consent', JSON.stringify({ age, minor, terms: 1, ts: Date.now() })); } catch { /* private mode */ }
 }
 
-// A new account. Live: a guest account is created at once and the email is attached
-// (the link in the email confirms it). Test mode: an account on this phone.
-export async function createAccount(email) {
-  if (!LIVE) return { user: { id: uid(), email, name: '', provider: 'email', local: true } };
-  return startAccount(email);
+// Your name is your account: signs in if the name exists, creates it if not. { user, created }.
+export async function createAccount(name) {
+  if (!LIVE) return { user: { id: uid(), email: '', name, provider: 'name', local: true }, created: true };
+  return claimName(name);
 }

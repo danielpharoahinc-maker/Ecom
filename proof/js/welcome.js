@@ -1,8 +1,9 @@
 // First screen. A new person taps "Get started" and goes straight into setup;
 // the account comes at the end. Someone who already has an account signs in here
 // with their email (and accepts the terms) and gets a link, no code to type.
-import { signIn, sendEmailCode, signedInElsewhere } from './auth.js';
-import { setUser } from './state.js';
+import { signIn, sendEmailCode, signedInElsewhere, claimName, nameKey } from './auth.js';
+import { restoreProfile } from './sync.js';
+import { setUser, load } from './state.js';
 import { ic, WORDMARK } from './icons.js';
 import { $, toast, haptic } from './util.js';
 import { LIVE } from './config.js';
@@ -24,7 +25,7 @@ export function renderWelcome(root, onDone, opts = {}) {
     </div>
     <div class="auth">
       <button class="btn btn-primary" data-start>Let’s go</button>
-      <button class="btn btn-quiet" data-have>I already have an account</button>
+      <button class="btn btn-quiet" data-have>I’ve used Proof before</button>
     </div>
   </main>`;
   typeLines(root, ['Hi, I’m Proff.', 'This is Proof. I’ll ask you a few quick questions to set it up.']);
@@ -52,37 +53,35 @@ function signinView(root, onDone, opts) {
   root.innerHTML = `
   <main class="welcome">
     <div class="welcome-art" aria-hidden="true"><div class="brand">${WORDMARK(72)}</div></div>
-    <div class="welcome-copy"><h1 class="display">Welcome back.</h1></div>
+    <div class="welcome-copy"><h1 class="display">Welcome back.</h1><p class="sub">Type your name, the same way as before. That’s it.</p></div>
     <div class="auth">
       <form class="email-form" novalidate>
         ${consentHTML()}
-        <label class="sr" for="email">Email</label>
-        <input id="email" type="email" inputmode="email" autocomplete="email" autocapitalize="off" spellcheck="false" placeholder="you@example.com" required>
+        <label class="sr" for="name">Your first and last name</label>
+        <input id="name" type="text" autocomplete="name" autocapitalize="words" spellcheck="false" maxlength="40" placeholder="First and last name" required>
         <p class="form-err" role="alert" hidden></p>
-        <button class="btn btn-primary" type="submit" disabled>${LIVE ? 'Send me a sign-in link' : 'Sign in'}</button>
+        <button class="btn btn-primary" type="submit" disabled>Continue</button>
       </form>
       ${opts.canBack ? '<button class="btn btn-quiet" data-back>Back</button>' : ''}
     </div>
   </main>`;
-  const form = $('.email-form', root), err = $('.form-err', form), btn = form.querySelector('[type=submit]'), email = $('#email', root);
-  const sync = () => { btn.disabled = !(consentOK(form) && EMAIL_OK(email.value.trim())); };
+  const form = $('.email-form', root), err = $('.form-err', form), btn = form.querySelector('[type=submit]'), nameIn = $('#name', root);
+  const NAME_OK = (v) => nameKey(v).length >= 2 && v.trim().split(/\s+/).length >= 2;
+  const sync = () => { btn.disabled = !(consentOK(form) && NAME_OK(nameIn.value)); };
   form.addEventListener('input', sync); form.addEventListener('change', sync);
   $('[data-back]', root)?.addEventListener('click', () => renderWelcome(root, onDone, { ...opts, mode: undefined }));
   form.addEventListener('submit', async (e) => {
     e.preventDefault();
-    const addr = email.value.trim().toLowerCase();
-    if (!EMAIL_OK(addr)) { err.textContent = 'Enter a full email address, like you@gmail.com.'; err.hidden = false; return; }
-    err.hidden = true; btn.disabled = true;
+    if (!NAME_OK(nameIn.value)) { err.textContent = 'Type your first and last name.'; err.hidden = false; return; }
+    err.hidden = true; btn.disabled = true; btn.textContent = 'One moment…';
     try {
-      if (!LIVE) { const r = await signIn('email', addr); await setUser(r.user); return onDone(); }
-      btn.textContent = 'Sending…';
-      await sendEmailCode(addr);
-      waitForLink($('.auth', root), addr, {
-        onUser: async (user) => { await setUser(user); onDone(); },
-        onBack: () => signinView(root, onDone, opts),
-      });
-    } catch (e2) { err.textContent = e2.message || 'Couldn’t send the link. Try again.'; err.hidden = false; btn.disabled = false; btn.textContent = 'Send me a sign-in link'; }
+      const res = await claimName(nameIn.value);
+      await setUser(res.user);
+      if (!res.created) await restoreProfile().then((ok) => ok && load()).catch(() => {});
+      onDone();
+    } catch (e2) { err.textContent = e2.message || 'Couldn’t sign you in. Try again.'; err.hidden = false; btn.disabled = false; btn.textContent = 'Continue'; }
   });
+  setTimeout(() => nameIn.focus(), 300);
 }
 
 // "Check your email": the link signs you in, and this screen notices by itself.
