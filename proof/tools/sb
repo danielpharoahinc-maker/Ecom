@@ -1,0 +1,24 @@
+#!/usr/bin/env bash
+# Proof's Supabase control panel. Talks to the Supabase Management API; the login is added by the
+# sandbox proxy, so no key lives in this repo.   Usage: tools/sb <command>
+#   projects                    show the project and its health
+#   sql "select 1"              run SQL on the live database
+#   auth                        show auth settings that matter
+#   auth '{"key":value}'        change auth settings (JSON)
+#   functions                   list edge functions
+#   secrets                     list edge-function secret names
+#   users                       count and list recent users
+#   logs                        recent auth errors
+REF="${SB_REF:-kfnetfsyvhyysjjhpwue}"; API="https://api.supabase.com/v1/projects/$REF"
+call() { curl -sS -m 40 -H "Authorization: Bearer x" -H "Content-Type: application/json" "$@"; }
+case "$1" in
+  projects) call https://api.supabase.com/v1/projects | python3 -m json.tool ;;
+  sql) python3 -c 'import json,sys;print(json.dumps({"query":sys.argv[1]}))' "$2" | call -X POST "$API/database/query" -d @- | python3 -m json.tool ;;
+  auth) if [ -n "$2" ]; then call -X PATCH "$API/config/auth" -d "$2" >/dev/null && echo updated; fi
+        call "$API/config/auth" | python3 -c "import sys,json;d=json.load(sys.stdin);[print(k,'=',d.get(k)) for k in ['mailer_autoconfirm','external_anonymous_users_enabled','external_email_enabled','disable_signup','site_url','rate_limit_email_sent']]" ;;
+  functions) call "$API/functions" | python3 -c "import sys,json;[print(f['slug'],'v'+str(f.get('version')),f.get('status')) for f in json.load(sys.stdin)]" ;;
+  secrets) call "$API/secrets" | python3 -c "import sys,json;[print(s['name']) for s in json.load(sys.stdin)]" ;;
+  users) "$0" sql "select count(*) as users, max(created_at) as newest from auth.users" ;;
+  logs) "$0" sql "select created_at, left(msg,120) as msg from auth.audit_log_entries order by created_at desc limit 10" 2>/dev/null || echo "no log table" ;;
+  *) sed -n '2,12p' "$0" ;;
+esac
