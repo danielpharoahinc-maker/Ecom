@@ -96,6 +96,25 @@ async function checkResend() {
   else fail(`Resend rejected the key (HTTP ${r.status}).`);
 }
 
+function checkFulfilment() {
+  head("Printer (FULFILMENT)");
+  const f = String(process.env.FULFILMENT || "printify").toLowerCase();
+  note(`Set here: ${process.env.FULFILMENT ? f : "not set (the site defaults to printify)"}. Check Netlify has the same value.`);
+  if (f === "otc") {
+    const em = v => /^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/.test(String(v || ""));
+    em(process.env.OTC_ORDER_EMAIL) ? ok("OTC_ORDER_EMAIL is " + process.env.OTC_ORDER_EMAIL) : fail("OTC_ORDER_EMAIL is not set: live orders would not reach OTC");
+    em(process.env.OWNER_EMAIL) ? ok("OWNER_EMAIL is set (gets a copy of every order and all test orders)") : fail("OWNER_EMAIL is not set");
+    String(process.env.ADMIN_TOKEN || "").length >= 24 ? ok("ADMIN_TOKEN is set (for the shipped command)") : fail("ADMIN_TOKEN is missing or shorter than 24 characters");
+    if (!process.env.RESEND_API_KEY) fail("OTC orders are sent by email, so RESEND_API_KEY and MAIL_FROM are required");
+    try {
+      const src = fs.readFileSync(path.join(ROOT, "data/products.js"), "utf8");
+      const days = /days:\s*\[(\d+),\s*(\d+)\]/.exec(src), del = /delivery:\s*(\d+)/.exec(src);
+      if (days && Number(days[1]) > 10) fail(`Delivery estimate in data/products.js is still ${days[1]} to ${days[2]} working days (Printify from the US). OTC is about 7 to 10.`);
+      if (del && Number(del[1]) === 179) note("Delivery fee is still R179 (Printify's US shipping). OTC's courier is about R100: check data/products.js.");
+    } catch { /* products.js unreadable: other checks cover it */ }
+  } else if (f !== "printify") fail(`FULFILMENT must be otc or printify, not "${f}"`);
+}
+
 async function checkSite(site) {
   head("Your live site: " + site);
   const u = p => new URL(p, site).href;
@@ -109,6 +128,7 @@ async function checkSite(site) {
   const co = await fn("create-checkout", "GET"); co === 405 ? ok("Checkout function is live") : fail(`Checkout function answered ${co} (expected 405 for a GET)`);
   const yw = await fn("paystack-webhook"); yw === 401 ? ok("Paystack webhook is live and rejects unsigned calls") : yw === 500 ? fail("Paystack webhook says PAYSTACK_SECRET_KEY is not set in Netlify") : fail(`Paystack webhook answered ${yw}`);
   const pw = await fn("printify-webhook"); pw === 401 ? ok("Printify webhook is live and rejects unsigned calls") : pw === 500 ? fail("Printify webhook says PRINTIFY_WEBHOOK_SECRET is not set in Netlify") : fail(`Printify webhook answered ${pw}`);
+  const ms = await fn("mark-shipped"); ms === 401 ? ok("Shipped function is live and rejects calls without the admin token") : ms === 500 ? note("Shipped function: ADMIN_TOKEN or email not set in Netlify (needed for OTC)") : fail(`Shipped function answered ${ms}`);
   const tr = await fn("track-order"); tr === 404 || tr === 429 ? ok("Tracking function is live") : fail(`Tracking function answered ${tr}`);
 }
 
@@ -116,7 +136,9 @@ async function doctor(args) {
   const i = args.indexOf("--site"); const site = (i >= 0 ? args[i + 1] : process.env.SITE_URL) || ""; SITE_ARG = site;
   console.log("AWEZA doctor: read-only checks. Nothing is changed.");
   head("This computer"); Number(process.versions.node.split(".")[0]) >= 18 ? ok("Node " + process.versions.node) : fail("Node 18 or newer is needed");
-  await checkPrintify(); await checkPaystack(); await checkResend();
+  checkFulfilment();
+  if (String(process.env.FULFILMENT || "printify").toLowerCase() === "printify") await checkPrintify();
+  await checkPaystack(); await checkResend();
   site ? await checkSite(site) : (head("Your live site"), note("Add --site https://your-domain.com (or set SITE_URL) to test the live site."));
   head("Result"); problems ? console.log(`  ${problems} thing(s) need attention (see ✖ above).`) : console.log("  All good.");
   process.exitCode = problems ? 1 : 0;
@@ -196,6 +218,22 @@ function launch(args) {
   head("Then run, in order"); ["deploy", "webhooks https://awezaclothing.com", "doctor --site https://awezaclothing.com", "status"].forEach(x => note("node scripts/aweza.mjs " + x));
 }
 
+// ---------------------------------------------------------------- shipped (OTC: pass the printer's tracking number to the customer)
+function flag(args, name) { const i = args.indexOf("--" + name); return i >= 0 ? args[i + 1] || "" : ""; }
+async function shipped(args) {
+  const ref = String(args[0] || "").toUpperCase(), carrier = flag(args, "carrier"), number = flag(args, "number"), url = flag(args, "url");
+  const site = flag(args, "site") || process.env.SITE_URL, token = process.env.ADMIN_TOKEN;
+  if (!/^AW[A-Z0-9]{6,12}$/.test(ref) || !carrier || !number) {
+    console.log('Usage: node scripts/aweza.mjs shipped AW1A2B3C4D --carrier "The Courier Guy" --number TCG123456 [--url https://...] [--site https://your-site]');
+    return void (process.exitCode = 1);
+  }
+  if (!site || !token) { fail("Set SITE_URL (or --site) and ADMIN_TOKEN (the same value as in Netlify) in this shell first."); return void (process.exitCode = 1); }
+  const res = await fetch(new URL("/.netlify/functions/mark-shipped", site), { method: "POST", headers: { authorization: "Bearer " + token, "content-type": "application/json" }, body: JSON.stringify({ ref, carrier, number, url: url || undefined }) }).catch(e => ({ status: 0, json: async () => ({ error: e.message }) }));
+  const data = await res.json().catch(() => ({}));
+  if (res.status === 200) ok(`Emailed the customer their tracking for ${ref}${data.test ? " (test order)" : ""}`);
+  else { fail(`${res.status}: ${data.error || "failed"}`); process.exitCode = 1; }
+}
+
 // ---------------------------------------------------------------- main
 const [cmd, ...rest] = process.argv.slice(2);
 if (cmd === "orders") await orders(rest);
@@ -205,5 +243,6 @@ else if (cmd === "deploy") { process.exitCode = spawnSync(process.execPath, [pat
 else if (cmd === "doctor") await doctor(rest);
 else if (cmd === "setup") await setup();
 else if (cmd === "webhooks") { if (!process.env.PRINTIFY_API_TOKEN) { console.error("Set PRINTIFY_API_TOKEN first."); process.exit(1); } const r = await register(rest[0] || process.env.SITE_URL || ""); console.log("Printify will call", r.url, "\nRegistered:", r.done.join(", ") || "nothing new", r.done.length ? "\nPRINTIFY_WEBHOOK_SECRET=" + r.secret + "\n(put it in Netlify; shown once)" : ""); }
+else if (cmd === "shipped") await shipped(rest);
 else if (cmd === "sync") { process.exitCode = spawnSync(process.execPath, [path.join(ROOT, "scripts/sync-printify.mjs"), ...rest], { stdio: "inherit", env: process.env }).status; }
-else console.log("AWEZA CLI\n  status                orders + shop + every connection in one view\n  orders [N]            latest Printify orders and tracking\n  launch                what is left before going live\n  deploy                publish the site + functions to Netlify\n  doctor [--site URL]   check every connection (read-only)\n  setup                 guided set-up\n  webhooks URL          register Printify shipped/delivered events\n  sync                  refresh Printify ids and costs");
+else console.log("AWEZA CLI\n  status                orders + shop + every connection in one view\n  orders [N]            latest Printify orders and tracking\n  launch                what is left before going live\n  deploy                publish the site + functions to Netlify\n  doctor [--site URL]   check every connection (read-only)\n  setup                 guided set-up\n  webhooks URL          register Printify shipped/delivered events\n  sync                  refresh Printify ids and costs\n  shipped REF --carrier NAME --number TRACKING   email an OTC order's tracking to the customer");

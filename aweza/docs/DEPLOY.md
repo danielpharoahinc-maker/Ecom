@@ -5,8 +5,8 @@ How the money flows:
 1. The shopper fills in checkout. `js/pay.js` (`window.AW_PAY`) posts the order to `/.netlify/functions/create-checkout`.
 2. **create-checkout** checks every line against `data/products.js` and `data/printify-variants.json`, re-prices the order on the server (browser totals are ignored), creates a Paystack hosted checkout, and sends back the Paystack payment page URL.
 3. The shopper pays on Paystack's page and returns to `/#/checkout/success`, `/#/checkout/cancelled` or `/#/checkout/failed`.
-4. Paystack calls **paystack-webhook** with `payment.succeeded`. The webhook checks Paystack's signature, rebuilds the order from the checkout metadata, checks the amount paid against a fresh server-side total, and creates the order in Printify. The success page alone never triggers fulfilment; only a signed webhook does.
-5. By default the Printify order waits for **your approval** in Printify (Orders, then "Send to production"). Set `PRINTIFY_AUTO_SEND=true` to skip that step once you trust the flow.
+4. Paystack calls **paystack-webhook** with `payment.succeeded`. The webhook checks Paystack's signature, rebuilds the order from the checkout metadata, checks the amount paid against a fresh server-side total, and hands the order to the printer set by `FULFILMENT`: Printify (creates the order by API) or OTC Printing (sends a print-order email). OTC setup: [OTC-SETUP.md](OTC-SETUP.md). The success page alone never triggers fulfilment; only a signed webhook does.
+5. With Printify, by default the order waits for **your approval** in Printify (Orders, then "Send to production"). Set `PRINTIFY_AUTO_SEND=true` to skip that step once you trust the flow.
 
 Files: `netlify.toml`, `netlify/functions/create-checkout.mjs`, `netlify/functions/paystack-webhook.mjs`, `netlify/functions/_lib/*`, `scripts/sync-printify.mjs`, `js/pay.js`. Node 18 or newer, no npm packages.
 
@@ -26,7 +26,11 @@ Netlify: **Site configuration, Environment variables**. Mark the secret ones as 
 | Variable | Required | Example | What it is |
 |---|---|---|---|
 | `PAYSTACK_SECRET_KEY` | yes | `sk_test_...` then `sk_live_...` | Paystack SECRET key (not the public pk_ key). Server only. Test key first. It also signs the webhook, so no separate webhook secret is needed. |
-| `PRINTIFY_API_TOKEN` | yes | (long token) | Printify, My account, Connections, generate a token with orders write + products read. |
+| `FULFILMENT` | no | `otc` | Which printer gets paid orders: `printify` (default) or `otc`. See [OTC-SETUP.md](OTC-SETUP.md). |
+| `OTC_ORDER_EMAIL` | with `otc` | `info@otcprinting.co.za` | Where print orders go. Test payments never go here. |
+| `OWNER_EMAIL` | with `otc` | your email | Copied on every print order, gets OTC's replies, and is the only recipient of test orders. |
+| `ADMIN_TOKEN` | with `otc` | 48 random hex characters | Lets `node scripts/aweza.mjs shipped` email a customer their tracking. At least 24 characters. |
+| `PRINTIFY_API_TOKEN` | with `printify` | (long token) | Printify, My account, Connections, generate a token with orders write + products read. |
 | `PRINTIFY_SHOP_ID` | recommended | `29483178` | The AWEZA shop. Defaults to 29483178 if unset. |
 | `SITE_URL` | recommended | `https://aweza.co.za` | Used to build the Paystack return URLs and as an allowed origin. Falls back to the request's own origin. |
 | `RESEND_API_KEY` | for emails | `re_...` | API key from resend.com (create it with "sending access"). Without it no emails are sent. |

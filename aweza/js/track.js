@@ -1,4 +1,4 @@
-/* AWEZA: track your order (#/track). Asks the track-order function, which looks the order up in Printify by its
+/* AWEZA: track your order (#/track). Asks the track-order function, which looks the order up with our printer (Printify, or Paystack for OTC orders) by its
    order number and checks the email, then shows where it is: received, printing, on its way, delivered. */
 (() => {
   const AW = window.AW;

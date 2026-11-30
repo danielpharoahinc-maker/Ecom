@@ -6,6 +6,7 @@
 import crypto from "node:crypto";
 import { loadCatalogue } from "./_lib/catalogue.mjs";
 import { getOrder, PrintifyError } from "./_lib/printify.mjs";
+import { itemsOf, shipmentsOf } from "./_lib/fulfil/printify.mjs";
 import { mailEnabled, sendMail, shippedEmail, deliveredEmail } from "./_lib/email.mjs";
 import { trackToken } from "./_lib/track-token.mjs";
 import { json, log, siteOrigin } from "./_lib/http.mjs";
@@ -19,24 +20,6 @@ export function verifyPrintify(secret, rawBody, header) {
   if (!m) return false;
   const want = crypto.createHmac("sha256", secret).update(rawBody).digest("hex");
   return crypto.timingSafeEqual(Buffer.from(want, "utf8"), Buffer.from(m[1].toLowerCase(), "utf8"));
-}
-
-const httpsOnly = u => { try { const x = new URL(String(u)); return x.protocol === "https:" ? x.href : null; } catch { return null; } };
-const prettyCarrier = c => String(c || "").replace(/[-_]+/g, " ").trim().replace(/\b\w/g, m => m.toUpperCase()).slice(0, 40) || "Courier";
-
-function itemsOf(o, cat) {
-  const out = [];
-  for (const li of Array.isArray(o.line_items) ? o.line_items : []) {
-    let name = "", size = "";
-    for (const [slug, pv] of Object.entries(cat.variants)) {
-      if (String(pv.printify_product_id) !== String(li.product_id)) continue;
-      const p = cat.byId.get(slug); name = p ? p.name : slug;
-      size = Object.entries(pv.sizes).find(([, v]) => Number(v.variant_id) === Number(li.variant_id))?.[0] || "";
-      break;
-    }
-    out.push({ name: name || "AWEZA tee", size, qty: Number(li.quantity) || 1 });
-  }
-  return out;
 }
 
 export default async function handler(req) {
@@ -68,10 +51,7 @@ export default async function handler(req) {
 
     let mail, key;
     if (type === "order:shipment:created") {
-      const shipments = (Array.isArray(order.shipments) ? order.shipments : []).filter(s => s && (s.number || s.url)).map(s => ({
-        carrier: prettyCarrier(s.carrier), number: s.number ? String(s.number).slice(0, 60) : "",
-        url: httpsOnly(s.url) || (s.number ? "https://t.17track.net/en#nums=" + encodeURIComponent(String(s.number).slice(0, 60)) : null),
-      }));
+      const shipments = shipmentsOf(order).map(({ carrier, number, url }) => ({ carrier, number, url }));
       if (!shipments.length) return json(200, { received: true, ignored: true, reason: "no tracking yet" });
       mail = shippedEmail({ siteUrl, ref, token, first, items: itemsOf(order, cat), shipments, test });
       key = `shipped:${orderId}:${shipments.map(s => s.number).join(",")}`;

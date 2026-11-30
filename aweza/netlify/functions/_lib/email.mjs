@@ -13,10 +13,12 @@ export const esc = s => String(s == null ? "" : s).replace(/[&<>"']/g, c => ({ "
 export const rand = cents => "R" + String(Math.round(cents / 100)).replace(/\B(?=(\d{3})+(?!\d))/g, " ");
 
 /** @returns {{ok:true,id?:string}|{ok:false,retryable:boolean,status:number}} */
-export async function sendMail({ to, subject, html, text, idempotencyKey }) {
+export async function sendMail({ to, cc, replyTo, subject, html, text, idempotencyKey }) {
   if (!mailEnabled()) return { ok: false, retryable: false, status: 0, skipped: true };
   const body = { from: process.env.MAIL_FROM, to: [to], subject, html, text };
-  if (process.env.MAIL_REPLY_TO) body.reply_to = process.env.MAIL_REPLY_TO;
+  const ccList = (Array.isArray(cc) ? cc : [cc]).filter(Boolean);
+  if (ccList.length) body.cc = ccList;
+  if (replyTo || process.env.MAIL_REPLY_TO) body.reply_to = replyTo || process.env.MAIL_REPLY_TO;
   try {
     const res = await fetchWithTimeout(RESEND_URL, {
       method: "POST",
@@ -80,7 +82,7 @@ ${eta ? `<p style="margin:18px 0 0"><b>Estimated arrival:</b> ${esc(eta)}</p>` :
 }
 
 /** Parcel shipped. shipments = [{carrier, number, url}]. */
-export function shippedEmail({ siteUrl, ref, token, first, items, shipments, test }) {
+export function shippedEmail({ siteUrl, ref, token, first, items, shipments, test, local = false }) {
   const url = trackUrl(siteUrl, ref, token);
   const ships = shipments.map(s => `<div style="background:#f6f6f4;border-radius:10px;padding:14px 16px;margin:0 0 12px"><p style="margin:0 0 4px;font-weight:700">${esc(s.carrier)}</p>${s.number ? `<p style="margin:0 0 8px;color:${MUTED}">Tracking number <b style="font-family:'Courier New',monospace;color:${INK}">${esc(s.number)}</b></p>` : ""}${s.url ? `<a href="${esc(s.url)}" style="color:${RED};font-weight:700">Track the parcel</a>` : ""}</div>`).join("");
   const html = layout({
@@ -89,10 +91,10 @@ export function shippedEmail({ siteUrl, ref, token, first, items, shipments, tes
     bodyHtml: `<p style="margin:0 0 14px">Hi ${esc(first || "there")}, your parcel has left the printer and is with the courier.</p>
 ${ships}
 <table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="margin:6px 0 0">${itemRows(items)}</table>
-<p style="margin:14px 0 0;color:${MUTED}">Courier updates can take a day or two to show up after it ships. International parcels to South Africa can take a while, so please be patient with us.</p>`,
+<p style="margin:14px 0 0;color:${MUTED}">${local ? "Courier updates can take a few hours to show up after it ships. Most parcels arrive within a few working days." : "Courier updates can take a day or two to show up after it ships. International parcels to South Africa can take a while, so please be patient with us."}</p>`,
     cta: { label: "See your order", url },
   });
-  const text = `Hi ${first || "there"}, your parcel has left the printer and is with the courier.\n\n${shipments.map(s => `${s.carrier}${s.number ? "\nTracking number: " + s.number : ""}${s.url ? "\nTrack the parcel: " + s.url : ""}`).join("\n\n")}\n\n${itemText(items)}\n\nSee your order: ${url}\n\nOrder number: ${ref}\nAWEZA. Time of your life.`;
+  const text = `Hi ${first || "there"}, your parcel has left the printer and is with the courier.\n\n${shipments.map(s => `${s.carrier}${s.number ? "\nTracking number: " + s.number : ""}${s.url ? "\nTrack the parcel: " + s.url : ""}`).join("\n\n")}\n\n${itemText(items)}\n\n${local ? "Most parcels arrive within a few working days." : "International parcels to South Africa can take a while."}\n\nSee your order: ${url}\n\nOrder number: ${ref}\nAWEZA. Time of your life.`;
   return { subject: subj(`Your AWEZA order ${ref} is on its way`, test), html, text };
 }
 
@@ -107,4 +109,31 @@ export function deliveredEmail({ siteUrl, ref, token, first, test }) {
   });
   const text = `Hi ${first || "there"}, your AWEZA order has been delivered. We hope you love it.\n\nSomething not right? Reply to this email with your order number (${ref}) and a photo.\n\nView your order: ${url}\n\nAWEZA. Time of your life.`;
   return { subject: subj(`Your AWEZA order ${ref} has been delivered`, test), html, text };
+}
+
+/**
+ * Print order for the printer (OTC), and a copy for the owner. Plain and scannable: one row per design and size,
+ * then exactly where it ships. lines = [{ design, name, colour, size, qty }]. Contains the customer's address, so it
+ * goes only to the printer and the owner, never into logs.
+ */
+export function printOrderEmail({ ref, lines, customer, address, notes, test }) {
+  const total = lines.reduce((n, l) => n + l.qty, 0);
+  const addr = [address.line1, address.line2, address.suburb, address.city, address.province, address.postalCode].filter(Boolean);
+  const cell = "padding:8px 10px;border:1px solid #dcdcdc;text-align:left";
+  const rows = lines.map(l => `<tr><td style="${cell}"><b>${esc(l.design)}</b><br><span style="color:${MUTED}">${esc(l.name)}</span></td><td style="${cell}">${esc(l.colour || "")}</td><td style="${cell}">${esc(l.print || "Front + back")}</td><td style="${cell};font-weight:700">${esc(l.size)}</td><td style="${cell};font-weight:700">${l.qty}</td></tr>`).join("");
+  const html = `<!doctype html><html><body style="margin:0;padding:20px;font:400 15px/1.5 Arial,Helvetica,sans-serif;color:${INK}">
+${test ? `<p style="background:#fff3cd;padding:10px 12px;border-radius:6px;margin:0 0 14px"><b>TEST ORDER. Do not print.</b> This only went to AWEZA.</p>` : ""}
+<h1 style="font-size:22px;margin:0 0 4px">AWEZA print order ${esc(ref)}</h1>
+<p style="margin:0 0 16px;color:${MUTED}">${total} tee${total === 1 ? "" : "s"}. Artwork: the AWEZA file named after each design code.</p>
+<table cellpadding="0" cellspacing="0" style="border-collapse:collapse;margin:0 0 18px"><tr><th style="${cell}">Design code</th><th style="${cell}">Tee colour</th><th style="${cell}">Print</th><th style="${cell}">Size</th><th style="${cell}">Qty</th></tr>${rows}</table>
+<h2 style="font-size:16px;margin:0 0 6px">Ship to</h2>
+<p style="margin:0 0 4px"><b>${esc(customer.firstName)} ${esc(customer.lastName)}</b>, ${esc(customer.phone)}</p>
+<p style="margin:0 0 4px">${addr.map(esc).join("<br>")}<br>South Africa</p>
+${notes ? `<p style="margin:8px 0 0"><b>Courier note:</b> ${esc(notes)}</p>` : ""}
+<p style="margin:20px 0 0">Please ship white-label: no OTC invoice or branding in the parcel.</p>
+<p style="margin:10px 0 0">When it ships, please <b>reply to this email with the courier and tracking number</b> so we can send it to the customer. Questions about this order: reply here and quote ${esc(ref)}.</p>
+<p style="margin:16px 0 0">Thanks,<br>AWEZA</p>
+</body></html>`;
+  const text = `${test ? "TEST ORDER. Do not print. This only went to AWEZA.\n\n" : ""}AWEZA print order ${ref}\n${total} tee(s). Artwork: the AWEZA file named after each design code.\n\n${lines.map(l => `  ${l.qty} x ${l.design} (${l.name})${l.colour ? ", " + l.colour : ""}, ${l.print || "front + back"}, size ${l.size}`).join("\n")}\n\nShip to:\n${customer.firstName} ${customer.lastName}, ${customer.phone}\n${addr.join("\n")}\nSouth Africa\n${notes ? "\nCourier note: " + notes + "\n" : ""}\nPlease ship white-label: no OTC invoice or branding in the parcel.\nWhen it ships, please reply with the courier and tracking number. Quote ${ref} in any question about this order.\n\nThanks,\nAWEZA`;
+  return { subject: `${test ? "[TEST] " : ""}AWEZA print order ${ref}: ${total} tee${total === 1 ? "" : "s"}`, html, text };
 }

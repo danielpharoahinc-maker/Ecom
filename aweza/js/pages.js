@@ -495,7 +495,7 @@
       ]) + "<p>We don't sell your information. Ever.</p>" },
       { id: "share", title: "Who we share it with", html: `<p>We share only what each partner needs to do its job, under agreements that require them to protect it:</p>${list([
         "<strong>Paystack</strong>, our payment provider, to process card payments.",
-        "<strong>Printify</strong> and its print partners, to print and pack your tee.",
+        "<strong>Our printing partner</strong> (OTC Printing in South Africa, or Printify and its print partners), to print, pack and ship your tee.",
         `<strong>Couriers</strong>, to deliver it. ${ph("Name the courier(s)")}.`,
         `<strong>Our website host</strong> ${ph("name")}, to run this site.`,
       ])}` },
