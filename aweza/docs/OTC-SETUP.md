@@ -35,13 +35,14 @@ Paystack only retries when we answer with an error, so in practice an order is s
 - [ ] Send OTC the artwork, **one file per design, named exactly after the design code**, front and back:
       `signature-lips`, `sweet-cupcake`, `ceo-of-bad-decisions`, `zero-exes`, `captain-save`, `need-a-hug`,
       `black-out`, `time-of-your-life`. Ask them to confirm the print position and size for each.
-- [ ] Ask which sizes they print. The site sells S to 5XL. If OTC stops at 2XL or 3XL, remove the bigger sizes in
-      `data/products.js` (`STD`) before switching, or customers can pay for a size nobody can print.
+- [ ] Confirm sizes. The site now sells **S to 3XL** (4XL and 5XL removed). OTC's Classic tee goes XS to 4XL (3XL and
+      4XL cost R5 more); ask which sizes the Vic Bay heavyweight comes in, and send their size chart so the size guide
+      can be updated (it still shows Printify's garment measurements).
 - [ ] Ask about their December closure (expected about 10 December to mid January). Orders in that window wait weeks.
 - [ ] Re-price with OTC's real numbers (see the margin maths below) and update `data/products.js`.
-- [ ] Change the delivery estimate in `data/products.js` (`shipping.days`, currently [14, 18] for shipping from the
-      US) to OTC's real time, for example [7, 10] working days (5 to 7 to print, 1 to 3 by courier).
-- [ ] Change `delivery` (R179, Printify's US shipping) to what you charge for OTC's courier (about R100 Aramex).
+
+Already done in the code: delivery estimate is 7 to 10 working days and the delivery fee is R100 (Aramex, up to 12
+tees, charged at cost). **Deploy these only when you switch to OTC**: on Printify, R100 doesn't cover its ~R177 shipping.
 
 ## Netlify environment variables
 
@@ -62,13 +63,21 @@ Set the same `ADMIN_TOKEN` and `SITE_URL` in your own terminal before running `s
 2. Forward that test email to OTC and ask: "Is this everything you need?" Adjust before going live.
 3. Switch to live keys, place one real order for yourself, and check that OTC prints and ships it.
 
-## Margin maths (fill in from OTC's price list)
+## OTC prices and margin
 
-Profit per tee = selling price − OTC price per tee (plus VAT if they charge it) − share of shipping − Paystack fee (about 3%).
+OTC's public price list (otcprinting.co.za/price-list-for-t-shirt-printing, last updated August 2023; ask for the
+current PDF). Per tee with a front **and** back print on a **white** tee, 1 to 12 tees, A4 print or smaller:
 
-Example with OTC's 2023 prices (R162.50 to R258.50 excluding VAT, 1 to 12 units). Take R220 + 15% VAT = R253 a tee:
-at R450 you keep about R450 − R253 − R13.50 fee = **R183** before shipping. On a 2-for-R800 deal that's R400 − R253 − R12 = **R135** a tee.
-Use OTC's current list, not these numbers.
+| Tee | Excl. VAT | Incl. 15% VAT (what you pay) |
+| --- | --- | --- |
+| Vic Bay heavyweight, 185 g, made in SA | R202.50 | R232.88 |
+| Classic, 165 g, made in India | R217.50 | R250.13 |
+| Mauritian premium, 160 g | R229.50 | R263.93 |
+
+Prints bigger than A4 are priced per design. The AWEZA back prints may be bigger than A4: check with OTC.
+
+Profit per tee = price − OTC tee (incl. VAT) − Paystack fee (about 3%). Delivery is charged at what Aramex costs.
+With the Vic Bay tee: single tee at R450 leaves about **R204**; in a 2-for-R800 or 3-for-R1 200 deal (R400 a tee) about **R155**.
 
 ## Going back to Printify
 

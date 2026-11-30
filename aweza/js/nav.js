@@ -104,13 +104,18 @@
   }
 
   /* ---------- markup ---------- */
+  const sizeLine = () => {
+    const order = ["XS", "S", "M", "L", "XL", "2XL", "3XL", "4XL", "5XL"];
+    const have = order.filter(z => (AW.products || []).some(p => (p.sizes || []).includes(z)));
+    return have.length ? `Sizes ${have[0]} to ${have[have.length - 1]}` : "Printed to order";
+  };
   const promoMessages = () => {
     const free = AW.config && AW.config.freeDeliveryOver;
     return [
       AW.config && AW.config.deals ? AW.dealLabel() + " on any tees" : "Printed to order",
       free ? `Free delivery over ${AW.rand(free)}` : "Delivery across South Africa",
       "Printed to order. Shipped nationwide.",
-      "Sizes XS to 5XL",
+      sizeLine(),
     ];
   };
 

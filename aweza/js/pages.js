@@ -65,7 +65,7 @@
   const fitOf = p => (/retail/i.test(p.fit || "") ? "retail" : "classic");
   const productLinks = fit => products().filter(p => fitOf(p) === fit)
     .map(p => `<a class="pg-chiplink" href="#/product/${encodeURIComponent(p.id)}">${esc(p.name)}</a>`).join("");
-  const delivery = R(cfg.delivery || 179);
+  const delivery = R(cfg.delivery || 100);
   const freeOver = R(cfg.freeDeliveryOver || 2000);
 
   /* ---------- editorial page template ---------- */
@@ -218,14 +218,14 @@
   /* ---------- size guide data (inches are the source; cm = round(in * 2.54)) ---------- */
   const FITS = {
     classic: {
-      sizes: ["S", "M", "L", "XL", "2XL", "3XL", "4XL", "5XL"],
-      width: [18, 20, 22, 24, 26, 28, 30, 32],
-      length: [28, 29, 30, 31, 32, 33, 34, 35],
+      sizes: ["S", "M", "L", "XL", "2XL", "3XL"],
+      width: [18, 20, 22, 24, 26, 28],
+      length: [28, 29, 30, 31, 32, 33],
     },
     retail: { // approximate published figures; confirm against the supplier chart
-      sizes: ["XS", "S", "M", "L", "XL", "2XL", "3XL", "4XL", "5XL"],
-      width: [16.5, 18, 20, 22, 24, 26, 28, 30, 32],
-      length: [27, 28, 29, 30, 31, 32, 33, 34, 35],
+      sizes: ["XS", "S", "M", "L", "XL", "2XL", "3XL"],
+      width: [16.5, 18, 20, 22, 24, 26, 28],
+      length: [27, 28, 29, 30, 31, 32, 33],
     },
   };
   const fmt = (inch, unit) => unit === "in" ? String(inch).replace(".5", "½") : String(Math.round(inch * 2.54));

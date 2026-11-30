@@ -5,21 +5,20 @@ window.AW = window.AW || {};
 
 AW.config = {
   currency: "ZAR",
-  delivery: 179,          // flat delivery fee (Printify charges ~R177 to ship the first tee to SA)
+  delivery: 100,          // flat delivery fee: OTC ships with Aramex at R100 for up to 12 tees, at cost
   freeDeliveryOver: 2000, // free delivery on orders of R2 000 and over, counted after deals
-  sizeUpcharge: { "2XL": 40, "3XL": 70, "4XL": 70, "5XL": 70 },
+  sizeUpcharge: { "2XL": 40, "3XL": 70 },
   // Multi-buy: the best mix of these sets is applied to tees that are not marked noDeal. Size extras are paid on top.
   deals: [{ qty: 2, price: 800 }, { qty: 3, price: 1200 }],
   // Refer a friend: a link with ?ref=CODE gives the friend this much off an order of at least minSubtotal.
   // The referrer's own reward is given by hand for now: orders carry the code, so you can see who sent whom.
   referral: { amount: 50, minSubtotal: 450 },
-  // Delivery estimate shown to customers: working days from order to the door (printing plus shipping from the US).
-  // Printify's own published range is wider (production 2 to 7 days, international standard shipping 10 to 30), so
-  // this is where most orders should land (a 5 working day window, centred on the middle of Printify's range, with
-  // early arrivals counted as a pleasant surprise). Tighten or widen it once real orders show how long they take.
-  // Peak season (Printify warns of slower production around holidays) adds extra working days between from and to (MM-DD).
+  // Delivery estimate shown to customers: working days from order to the door (OTC prints in 5 to 7 working days, then 1 to 3 by courier).
+  // OTC says 5 to 7 working days on average (often 1 to 3), and Aramex takes 1 to 3 more. Tighten it once real orders
+  // show how long they take. Peak season adds extra working days between from and to (MM-DD). OTC also closes over
+  // December and January: confirm their dates and pause the shop or warn customers for that window.
   shipping: {
-    days: [14, 18],
+    days: [7, 10],
     peak: { from: "11-15", to: "01-10", extra: 5 },
     holidays: ["2026-12-16", "2026-12-25", "2026-12-26", "2027-01-01"],   // South African public holidays that stop couriers
   },
@@ -43,7 +42,7 @@ AW.collections = [
 
 (() => {
   const img = (slug, names) => names.map(n => `images/${slug}/${n}.jpg`);
-  const STD = ["S", "M", "L", "XL", "2XL", "3XL", "4XL", "5XL"];
+  const STD = ["S", "M", "L", "XL", "2XL", "3XL"];   // OTC: 4XL/5XL not offered (confirm 3XL with OTC)
   // One model across the whole store: the hand-on-hip model (male-front-5). Then the flat shots,
   // which carry the back prints (Printify has no back view of this model).
   const BACK_FIRST = ["male-front-5", "back", "front", "collar", "folded"];

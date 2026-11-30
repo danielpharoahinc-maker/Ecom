@@ -360,9 +360,9 @@
   /* ---------- size guide sheet (opened from beside the sizes) ----------
      Same measurements as the Size guide page: garment laid flat, inches are the source. */
   const SIZE_CHART = {
-    sizes: ["S", "M", "L", "XL", "2XL", "3XL", "4XL", "5XL"],
-    width: [18, 20, 22, 24, 26, 28, 30, 32],
-    length: [28, 29, 30, 31, 32, 33, 34, 35],
+    sizes: ["S", "M", "L", "XL", "2XL", "3XL"],
+    width: [18, 20, 22, 24, 26, 28],
+    length: [28, 29, 30, 31, 32, 33],
   };
   let guideUnit = "cm";
   try { guideUnit = localStorage.getItem("aw-size-unit") === "in" ? "in" : "cm"; } catch {}
